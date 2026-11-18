@@ -1,0 +1,37 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- Entornos virtuales ---
+.venv/
+venv/
+
+# --- Herramientas ---
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Secretos / configuración local ---
+.env
+
+# --- Datos generados (no se versionan) ---
+# Respuestas crudas descargadas cada día (capa "raw")
+data/raw/*
+!data/raw/.gitkeep
+# Base de datos SQLite y ficheros temporales
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+# Excepción: base de datos de ejemplo para el README
+!data/sample.db
+
+# --- Editores / SO ---
+.idea/
+.vscode/
+.DS_Store
