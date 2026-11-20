@@ -1,0 +1,11 @@
+fecha;supermercado;producto;sku_externo;nombre_original;marca;formato;precio;precio_ref;en_oferta;url
+# PLANTILLA: cópiala como precios.csv en esta carpeta y añade una fila por producto, supermercado y día.
+# Las líneas que empiezan por # se ignoran. Separador ";" y coma decimal (1,29), como el Excel en español.
+# fecha: AAAA-MM-DD o DD/MM/AAAA. supermercado: lidl o aldi.
+# producto: queso-cottage, copos-avena, leche-semidesnatada, pechuga-pollo o huevos.
+# formato: como en la etiqueta (1 l, Pack 6 x 1 L, Bandeja aprox. 500 g, 12 ud).
+# Opcionales: sku_externo (si falta: manual-<producto>), marca, precio_ref (el €/kg, €/l o €/ud de la etiqueta), en_oferta (sí/no) y url.
+# Ejemplos con precios inventados (quita el # para usarlos como modelo):
+# 2026-11-20;lidl;leche-semidesnatada;;Leche semidesnatada;Milbona;1 l;0,89;0,89;no;
+# 2026-11-20;lidl;huevos;;Huevos frescos L;;12 ud;2,39;;no;
+# 2026-11-20;lidl;pechuga-pollo;;Filete de pechuga de pollo;;Bandeja aprox. 500 g;3,99;7,98;sí;

@@ -1,14 +1,17 @@
 """Tests de la normalización de formatos e importes (sin red ni base de datos)."""
 
 import logging
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from price_tracker.models import CapturaPrecio
 from price_tracker.normalize import (
     ErrorNormalizacion,
     Formato,
     calcular_precio_ref_milesimas,
+    normalizar,
     parsear_formato,
     parsear_precio_centimos,
     parsear_precio_ref_milesimas,
@@ -209,3 +212,41 @@ def test_justo_en_la_tolerancia_no_avisa_y_por_encima_si(caplog):
 def test_precio_declarado_no_positivo_falla():
     with pytest.raises(ErrorNormalizacion):
         resolver_precio_ref_milesimas(83, Decimal(1), 0)
+
+
+# --- De captura a registro ---------------------------------------------------
+
+
+def captura(**cambios) -> CapturaPrecio:
+    datos = {
+        "supermercado": "lidl",
+        "producto": "pechuga-pollo",
+        "sku_externo": "manual-pechuga-pollo",
+        "nombre_original": "Filete de pechuga",
+        "formato": "Bandeja aprox. 500 g",
+        "precio_centimos": 399,
+        "fuente": "manual",
+        "fecha": date(2026, 11, 20),
+    }
+    return CapturaPrecio(**(datos | cambios))
+
+
+def test_normalizar_convierte_la_captura_en_registro():
+    registro = normalizar(captura(en_oferta=True), unidad_referencia="kg")
+
+    assert registro.producto_tienda.cantidad == 0.5
+    assert registro.producto_tienda.unidad == "kg"
+    assert registro.precio_ref_milesimas == 7980
+    assert (registro.precio_centimos, registro.en_oferta, registro.fuente) == (399, True, "manual")
+
+
+def test_normalizar_usa_el_precio_de_referencia_declarado(caplog):
+    with caplog.at_level(logging.WARNING):
+        registro = normalizar(captura(precio_ref_declarado_milesimas=8490), "kg")
+    assert registro.precio_ref_milesimas == 8490
+    assert "lidl:manual-pechuga-pollo" in caplog.text
+
+
+def test_normalizar_rechaza_unidad_que_no_encaja_con_el_producto():
+    with pytest.raises(ErrorNormalizacion):
+        normalizar(captura(producto="huevos"), unidad_referencia="ud")

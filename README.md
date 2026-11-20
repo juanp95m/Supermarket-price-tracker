@@ -39,7 +39,7 @@ al resto del sistema.
 config/products.yaml
         │
         ▼
-[1] EXTRACCIÓN     adaptadores/*  ──►  data/raw/AAAA-MM-DD/<cadena>.json   (respuesta cruda)
+[1] EXTRACCIÓN     adaptadores/*  ──►  data/raw/AAAA-MM-DD/<cadena>/       (respuesta cruda)
         │
         ▼
 [2] NORMALIZACIÓN  normalize.py   ──►  precio por kg / L / ud validado
@@ -58,6 +58,18 @@ config/products.yaml
 | Mercadona | API JSON interna de su tienda online | Se usa un almacén de referencia (ver *Aviso*). |
 | Aldi | JSON incrustado en las fichas públicas de producto | Los productos que no están en el catálogo online se registran a mano (CSV). |
 | Lidl | CSV manual | Su web muestra los productos de alimentación sin precio ("solo en tienda"). |
+
+### Capturas manuales (CSV)
+
+Los precios que no se pueden obtener online (Lidl y algunos productos de Aldi) se apuntan en
+`data/manual/precios.csv`. Copia `data/manual/plantilla_precios.csv`, que explica cada columna,
+y añade una fila por producto, supermercado y día. Usa `;` como separador y coma decimal, como
+el Excel en español:
+
+```csv
+fecha;supermercado;producto;sku_externo;nombre_original;marca;formato;precio;precio_ref;en_oferta;url
+2026-11-20;lidl;huevos;;Huevos frescos L;;12 ud;2,39;;no;
+```
 
 ## Estructura del repositorio
 

@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from price_tracker.models import Unidad
+from price_tracker.models import CapturaPrecio, ProductoTienda, RegistroPrecio, Unidad
 
 logger = logging.getLogger(__name__)
 
@@ -268,3 +268,44 @@ def resolver_precio_ref_milesimas(
             desviacion * 100,
         )
     return declarado_milesimas
+
+
+# --- De captura a registro ---------------------------------------------------
+
+
+def normalizar(captura: CapturaPrecio, unidad_referencia: Unidad) -> RegistroPrecio:
+    """Convierte lo que observó un adaptador en un registro listo para guardar.
+
+    Args:
+        captura: datos tal como los dio la fuente.
+        unidad_referencia: unidad en la que se compara el producto canónico (de la tabla
+            `productos`). El formato del envase tiene que estar en esa unidad.
+
+    Raises:
+        ErrorNormalizacion: el formato no se entiende o no encaja con la unidad del producto.
+    """
+    formato = parsear_formato(captura.formato, unidad_esperada=unidad_referencia)
+    precio_ref = resolver_precio_ref_milesimas(
+        captura.precio_centimos,
+        formato.cantidad,
+        captura.precio_ref_declarado_milesimas,
+        referencia=f"{captura.supermercado}:{captura.sku_externo}",
+    )
+    producto_tienda = ProductoTienda(
+        supermercado=captura.supermercado,
+        producto=captura.producto,
+        sku_externo=captura.sku_externo,
+        nombre_original=captura.nombre_original,
+        marca=captura.marca,
+        cantidad=float(formato.cantidad),
+        unidad=formato.unidad,
+        url=captura.url,
+    )
+    return RegistroPrecio(
+        producto_tienda=producto_tienda,
+        fecha=captura.fecha,
+        precio_centimos=captura.precio_centimos,
+        precio_ref_milesimas=precio_ref,
+        en_oferta=captura.en_oferta,
+        fuente=captura.fuente,
+    )
