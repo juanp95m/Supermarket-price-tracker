@@ -96,7 +96,10 @@ price-tracker --help
 
 ## Decisiones de diseño
 
-- **Precios en céntimos (enteros)** para evitar errores de redondeo de coma flotante.
+- **Precios en enteros** para evitar errores de redondeo de coma flotante: el precio del envase
+  en céntimos y el precio por kg / L / ud en milésimas de euro, para no perder precisión en
+  productos por unidad como los huevos.
+- **Formato del envase en cada captura**, para detectar la reduflación (mismo precio, menos producto).
 - **Fechas en ISO 8601** (`AAAA-MM-DD`), compatibles con las funciones de fecha de SQLite.
 - **Cargas idempotentes**: como mucho un precio por producto y día; volver a ejecutar no duplica datos.
 - **Capa cruda**: se guarda siempre la respuesta original para poder volver a normalizarla sin repetir peticiones.
