@@ -464,3 +464,28 @@ def test_mercadona_no_pide_ids_no_numericos(sku):
 def test_mercadona_rechaza_almacenes_no_validos(almacen):
     with pytest.raises(ValueError, match="almacén"):
         AdaptadorMercadona(ClienteHttp(), [], almacen=almacen)
+
+
+JSON_HUEVOS_MERCADONA = (FIXTURES / "mercadona_31504_huevos.json").read_text(encoding="utf-8")
+HUEVOS_MERCADONA = Referencia(producto="huevos", sku_externo="31504")
+
+
+def test_mercadona_huevos_precio_por_docena_se_pasa_a_unidad(caplog):
+    """Respuesta real: 3,05 € la docena, con reference_price en €/docena ("dc")."""
+    captura = parsear_producto(JSON_HUEVOS_MERCADONA, HUEVOS_MERCADONA, HOY)
+
+    assert captura.formato == "12 ud"
+    assert captura.precio_centimos == 305
+    # 3,050 €/dc / 12 = 0,25416 €/ud → 254 milésimas (no 3050, que sería 12 veces más).
+    assert captura.precio_ref_declarado_milesimas == 254
+    registro = normalizar(captura, unidad_referencia="ud")
+    assert (registro.producto_tienda.cantidad, registro.precio_ref_milesimas) == (12.0, 254)
+    assert caplog.text == ""  # ni "formato desconocido" ni discrepancia con el calculado
+
+
+def test_mercadona_precio_por_docena_redondea_a_la_mitad_hacia_arriba():
+    # 2,982 €/dc / 12 = 0,2485 €/ud: 249 a la mitad hacia arriba (round() de Python daría 248).
+    datos = json.loads(JSON_HUEVOS_MERCADONA)
+    datos["price_instructions"]["reference_price"] = "2.982"
+    captura = parsear_producto(json.dumps(datos), HUEVOS_MERCADONA, HOY)
+    assert captura.precio_ref_declarado_milesimas == 249

@@ -19,7 +19,7 @@ demás cadenas. `unit_size` es el contenido total del envase (en un pack, la sum
 import logging
 import re
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -51,8 +51,10 @@ _PATRON_ALMACEN = re.compile(r"[a-z]{3}\d{1,2}")  # "svq1", "mad1", "bcn1"...
 _VENTA_POR_UNIDAD = 0
 """`selling_method` 0: se vende por envase. Otros valores (venta al peso) no se usan aún."""
 
-# `reference_format` de Mercadona → unidad de referencia del proyecto.
-_FORMATOS_REFERENCIA = {"l": "l", "kg": "kg", "ud": "ud", "ud.": "ud", "u": "ud"}
+# `reference_format` de Mercadona → cuántas unidades de referencia (kg, l o ud) cubre su
+# `reference_price`. Los huevos se publican en € por docena ("dc"): 3,050 €/dc son
+# 0,254 €/ud. Guardarlo tal cual sería un precio por unidad 12 veces mayor.
+_FORMATOS_REFERENCIA: dict[str, int] = {"l": 1, "kg": 1, "ud": 1, "ud.": 1, "u": 1, "dc": 12}
 
 
 # --- Modelos del JSON de Mercadona (solo los campos que usamos) --------------
@@ -121,10 +123,15 @@ def componer_formato(precio: _PrecioMercadona) -> str:
 def _precio_ref_declarado(precio: _PrecioMercadona) -> int | None:
     if precio.reference_price is None or precio.reference_format is None:
         return None
-    if precio.reference_format.strip().casefold() not in _FORMATOS_REFERENCIA:
+    unidades = _FORMATOS_REFERENCIA.get(precio.reference_format.strip().casefold())
+    if unidades is None:
         logger.warning("Formato de referencia desconocido: %r", precio.reference_format)
         return None
-    return parsear_precio_ref_milesimas(precio.reference_price)
+    milesimas = parsear_precio_ref_milesimas(precio.reference_price)
+    if unidades == 1:
+        return milesimas
+    # Mismo redondeo que normalize.calcular_precio_ref_milesimas: a la mitad hacia arriba.
+    return int((Decimal(milesimas) / unidades).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def parsear_producto(texto: str, referencia: Referencia, fecha: date) -> CapturaPrecio:
