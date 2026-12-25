@@ -379,9 +379,9 @@ def test_consulta_ultimos_precios(conexion, tmp_path):
     filas = conexion.execute(consulta).fetchall()
 
     # Ordenadas de más barata a más cara por €/l; Aldi y Mercadona empatan a 0,830.
-    assert [(f["supermercado"], f["eur_por_unidad"]) for f in filas] == [
-        ("Aldi", "0.830"),
-        ("Mercadona", "0.830"),
-        ("Lidl", "0.890"),
+    assert [(f["supermercado"], f["eur_unidad"]) for f in filas] == [
+        ("Aldi", 0.83),
+        ("Mercadona", 0.83),
+        ("Lidl", 0.89),
     ]
-    assert filas[1]["precio_eur"] == "4.98" and filas[1]["envase"] == "6.0 l"
+    assert filas[1]["precio_eur"] == 4.98 and filas[1]["envase"] == "6 l"

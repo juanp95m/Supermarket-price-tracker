@@ -8,8 +8,7 @@
 #       aldi:      `sku` es el objectID de la ficha; `url` es obligatoria (es lo que se descarga).
 #   - manual                    → el precio se apunta a mano en data/manual/precios.csv.
 #
-# Estado de los ids: todos responden bien desde la primera ejecución real (2026-12-25), pero
-# la avena de Mercadona (86368) resultó ser la versión sin gluten (ver abajo).
+# Estado de los ids: todos comprobados en la primera ejecución real (2026-12-25).
 
 mercadona:
   # Parámetro `wh` de la API. Se puede cambiar con MERCADONA_WAREHOUSE en el .env.
@@ -32,8 +31,9 @@ productos:
     unidad: kg
     tiendas:
       mercadona:
-        # PENDIENTE: la API confirma que es "Copos de avena sin gluten Hacendado" (4 €/kg),
-        # no la avena básica. Falsea la comparación con Aldi (1,46 €/kg); hay que sustituirla.
+        # Es la única avena en copos Hacendado del sitemap (2026-12-26) y se vende como sin
+        # gluten. Se mantiene por ser la marca blanca, aunque eso explica parte de la diferencia
+        # con Aldi (1,46 €/kg). Alternativa no blanca: Brüggen (86341).
         sku: "86368"
         url: https://tienda.mercadona.es/product/86368/copos-avena-hacendado-paquete
       aldi:
