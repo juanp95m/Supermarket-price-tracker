@@ -8,10 +8,8 @@
 #       aldi:      `sku` es el objectID de la ficha; `url` es obligatoria (es lo que se descarga).
 #   - manual                    → el precio se apunta a mano en data/manual/precios.csv.
 #
-# Estado de los ids:
-#   - Mercadona 10381 y Aldi 80500 están comprobados contra una respuesta real (tests/fixtures).
-#   - El resto salen de las URL públicas de las fichas (diciembre de 2026) y se validarán en la
-#     primera ejecución: el adaptador falla con un mensaje claro si el id o la unidad no cuadran.
+# Estado de los ids: todos responden bien desde la primera ejecución real (2026-12-25), pero
+# la avena de Mercadona (86368) resultó ser la versión sin gluten (ver abajo).
 
 mercadona:
   # Parámetro `wh` de la API. Se puede cambiar con MERCADONA_WAREHOUSE en el .env.
@@ -34,7 +32,8 @@ productos:
     unidad: kg
     tiendas:
       mercadona:
-        # Ojo: el título de la ficha dice "sin gluten"; confirmar que es la avena básica.
+        # PENDIENTE: la API confirma que es "Copos de avena sin gluten Hacendado" (4 €/kg),
+        # no la avena básica. Falsea la comparación con Aldi (1,46 €/kg); hay que sustituirla.
         sku: "86368"
         url: https://tienda.mercadona.es/product/86368/copos-avena-hacendado-paquete
       aldi:
@@ -59,12 +58,11 @@ productos:
     unidad: kg
     tiendas:
       mercadona:
-        # Bandeja de peso variable: si la API la da como venta al peso, el adaptador lo avisa.
+        # Bandeja de peso variable ("aprox. 0,57 kg"): se guarda el €/kg que publica Mercadona.
         sku: "3400"
         url: https://tienda.mercadona.es/product/3400/filetes-pechuga-pollo-corte-fino-minimo-10-filetes-bandeja
-      aldi:
-        sku: "954900"
-        url: https://www.aldi.es/producto/pechuga-de-pollo-corte-fino-954900.html
+      # La ficha 954900 de Aldi no publica precio ni formato (solo en tienda).
+      aldi: manual
       lidl: manual
 
   - slug: huevos

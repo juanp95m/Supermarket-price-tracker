@@ -266,7 +266,7 @@ def test_catalogo_del_repositorio_crea_los_adaptadores_esperados(tmp_path):
 
     assert [a.nombre for a in adaptadores] == ["mercadona", "aldi", "manual_csv"]
     assert len(adaptadores[0].referencias) == 5
-    assert len(adaptadores[1].referencias) == 3
+    assert len(adaptadores[1].referencias) == 2
     assert avisos == []
     assert pedidas == []  # crear los adaptadores no hace peticiones
 
@@ -289,7 +289,7 @@ def test_catalogo_real_con_ids_sin_fixture_da_parcial(conexion, tmp_path):
 
     assert resumen.estado == "parcial"
     assert dict(resumen.guardados) == {"mercadona": 1, "aldi": 1, "lidl": 1}
-    assert len(resumen.fallos) == 6  # 4 de Mercadona y 2 de Aldi sin fixture
+    assert len(resumen.fallos) == 5  # 4 de Mercadona y 1 de Aldi sin fixture
 
 
 # --- CLI ---------------------------------------------------------------------
@@ -365,3 +365,23 @@ def test_cli_sin_comando_muestra_la_ayuda(capsys):
     assert cli.main([]) == 0
     salida = capsys.readouterr().out
     assert "init-db" in salida and "run" in salida
+
+
+# --- Consultas de análisis ---------------------------------------------------
+
+
+def test_consulta_ultimos_precios(conexion, tmp_path):
+    lanzar(conexion, tmp_path, FILA_LIDL)
+    consulta = (RUTA_POR_DEFECTO.parents[1] / "sql" / "queries" / "ultimos_precios.sql").read_text(
+        encoding="utf-8"
+    )
+
+    filas = conexion.execute(consulta).fetchall()
+
+    # Ordenadas de más barata a más cara por €/l; Aldi y Mercadona empatan a 0,830.
+    assert [(f["supermercado"], f["eur_por_unidad"]) for f in filas] == [
+        ("Aldi", "0.830"),
+        ("Mercadona", "0.830"),
+        ("Lidl", "0.890"),
+    ]
+    assert filas[1]["precio_eur"] == "4.98" and filas[1]["envase"] == "6.0 l"
