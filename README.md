@@ -126,8 +126,8 @@ Proyecto **educativo y sin ánimo de lucro**. Para reducir al mínimo la carga s
 
 **Mercadona:** su `robots.txt` no permite acceder a `/api`, que es la ruta de donde salen los precios de su
 tienda online. Este proyecto la usa con muy poco volumen y solo para aprender. Además, el código postal de
-referencia (29130, Málaga) queda fuera de su zona de venta online, así que los precios son los de un almacén
-cercano y **pueden diferir de los de una tienda física concreta**.
+referencia (29130, Málaga) queda fuera de su zona de venta online, así que los precios son los del almacén
+de Sevilla (`svq1`) y **pueden diferir de los de una tienda física concreta**.
 
 Los precios mostrados son orientativos. Las marcas citadas pertenecen a sus respectivos propietarios.
 

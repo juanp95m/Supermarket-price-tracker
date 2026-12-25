@@ -1,5 +1,6 @@
-"""Tests de los adaptadores de Aldi y del CSV manual, sin red."""
+"""Tests de los adaptadores de Aldi, Mercadona y del CSV manual, sin red."""
 
+import json
 from datetime import date
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from price_tracker.adapters.base import (
     resumen_fallos,
 )
 from price_tracker.adapters.manual_csv import AdaptadorCsvManual
+from price_tracker.adapters.mercadona import AdaptadorMercadona, parsear_producto
 from price_tracker.http import ClienteHttp
 from price_tracker.normalize import normalizar
 from price_tracker.storage import conectar, guardar_precios, inicializar_bd
@@ -35,8 +37,9 @@ def test_adaptadores_cumplen_el_contrato(tmp_path):
     adaptadores: list[AdaptadorSupermercado] = [
         AdaptadorAldi(ClienteHttp(), [LECHE]),
         AdaptadorCsvManual(tmp_path / "precios.csv"),
+        AdaptadorMercadona(ClienteHttp(), []),
     ]
-    assert [a.nombre for a in adaptadores] == ["aldi", "manual_csv"]
+    assert [a.nombre for a in adaptadores] == ["aldi", "manual_csv", "mercadona"]
 
 
 @pytest.mark.parametrize(
@@ -297,3 +300,167 @@ def test_ejemplos_de_la_plantilla_se_pueden_importar(tmp_path):
     unidades = {"leche-semidesnatada": "l", "huevos": "ud", "pechuga-pollo": "kg"}
     registros = [normalizar(c, unidades[c.producto]) for c in resultado.capturas]
     assert [r.precio_ref_milesimas for r in registros] == [890, 199, 7980]
+
+
+# --- Mercadona: parseo de la respuesta de la API ------------------------------
+
+JSON_LECHE_MERCADONA = (FIXTURES / "mercadona_10381_leche_semidesnatada.json").read_text(
+    encoding="utf-8"
+)
+LECHE_MERCADONA = Referencia(producto="leche-semidesnatada", sku_externo="10381")
+URL_API_LECHE = "https://tienda.mercadona.es/api/products/10381/?lang=es&wh=svq1"
+
+
+def json_mercadona(**cambios_precio) -> str:
+    """La fixture real con cambios en `price_instructions` (o en la raíz con `_raiz`)."""
+    datos = json.loads(JSON_LECHE_MERCADONA)
+    datos.update(cambios_precio.pop("_raiz", {}))
+    datos["price_instructions"].update(cambios_precio)
+    return json.dumps(datos)
+
+
+def test_mercadona_extrae_la_respuesta_real():
+    captura = parsear_producto(JSON_LECHE_MERCADONA, LECHE_MERCADONA, HOY)
+
+    assert captura.supermercado == "mercadona"
+    assert captura.producto == "leche-semidesnatada"
+    assert captura.sku_externo == "10381"
+    assert captura.nombre_original == "Leche semidesnatada Hacendado"
+    assert captura.marca == "Hacendado"
+    assert captura.formato == "Pack 6 x 1 l"
+    assert captura.precio_centimos == 498  # unit_price "4.98": el pack entero
+    assert captura.precio_ref_declarado_milesimas == 830  # reference_price "0.830" €/L
+    assert captura.en_oferta is False
+    assert captura.fuente == "api"
+    assert captura.url == (
+        "https://tienda.mercadona.es/product/10381/leche-semidesnatada-hacendado-pack-6"
+    )
+
+
+def test_mercadona_de_la_api_a_la_base_de_datos():
+    """Extremo a extremo: fixture → captura → normalización → SQLite."""
+    captura = parsear_producto(JSON_LECHE_MERCADONA, LECHE_MERCADONA, HOY)
+    registro = normalizar(captura, unidad_referencia="l")
+    con = conectar(":memory:")
+    inicializar_bd(con)
+
+    guardar_precios(con, [registro])
+
+    fila = con.execute(
+        "SELECT s.codigo, h.cantidad, h.precio_centimos, h.precio_ref_milesimas, h.fuente"
+        " FROM historico_precios h"
+        " JOIN productos_tienda pt ON pt.id = h.producto_tienda_id"
+        " JOIN supermercados s ON s.id = pt.supermercado_id"
+    ).fetchone()
+    assert tuple(fila) == ("mercadona", 6.0, 498, 830, "api")
+    con.close()
+
+
+@pytest.mark.parametrize(
+    ("cambios", "formato", "unidad", "cantidad"),
+    [
+        # Bandeja de peso variable sin pack: "aprox." para que la normalización lo marque.
+        (
+            {
+                "is_pack": False,
+                "total_units": None,
+                "pack_size": None,
+                "unit_size": 0.5,
+                "size_format": "kg",
+                "approx_size": True,
+            },
+            "aprox. 0,5 kg",
+            "kg",
+            0.5,
+        ),
+        # Docena de huevos.
+        (
+            {
+                "is_pack": False,
+                "total_units": None,
+                "pack_size": None,
+                "unit_size": 12.0,
+                "size_format": "ud",
+            },
+            "12 ud",
+            "ud",
+            12.0,
+        ),
+    ],
+)
+def test_mercadona_compone_formatos_que_entiende_la_normalizacion(
+    cambios, formato, unidad, cantidad
+):
+    captura = parsear_producto(json_mercadona(**cambios), LECHE_MERCADONA, HOY)
+    assert captura.formato == formato
+    registro = normalizar(captura, unidad_referencia=unidad)
+    assert registro.producto_tienda.cantidad == cantidad
+
+
+def test_mercadona_precio_anterior_tachado_es_oferta():
+    texto = json_mercadona(previous_unit_price="5.40")
+    assert parsear_producto(texto, LECHE_MERCADONA, HOY).en_oferta is True
+
+
+@pytest.mark.parametrize(
+    ("texto", "mensaje"),
+    [
+        ("<html>no es json</html>", "no son válidos"),
+        (json_mercadona(unit_price=None), "price_instructions.unit_price"),
+        (json_mercadona(unit_price="0"), "positivo"),
+        (json_mercadona(_raiz={"published": False}), "no está publicado"),
+        (json_mercadona(_raiz={"unavailable_from": "2026-11-19"}), "no está disponible"),
+        (json_mercadona(selling_method=1), "Venta al peso"),
+        (json_mercadona(total_units=4), "Pack incoherente"),
+        (json_mercadona(_raiz={"id": "99999"}), "devolvió 99999"),
+    ],
+)
+def test_mercadona_respuesta_alterada_da_error_claro(texto, mensaje):
+    with pytest.raises(ErrorExtraccion, match=mensaje):
+        parsear_producto(texto, LECHE_MERCADONA, HOY)
+
+
+def test_mercadona_formato_de_referencia_desconocido_se_ignora(caplog):
+    texto = json_mercadona(reference_format="docena")
+    captura = parsear_producto(texto, LECHE_MERCADONA, HOY)
+    assert captura.precio_ref_declarado_milesimas is None
+    assert "Formato de referencia desconocido" in caplog.text
+
+
+# --- Mercadona: descarga -----------------------------------------------------
+
+
+def test_mercadona_extraer_guarda_crudo_y_sigue_tras_un_fallo(tmp_path):
+    url_rota = "https://tienda.mercadona.es/api/products/1/?lang=es&wh=svq1"
+    cliente, pedidas = cliente_falso(
+        {url_rota: (404, ""), URL_API_LECHE: (200, JSON_LECHE_MERCADONA)}
+    )
+    rota = Referencia(producto="huevos", sku_externo="1")
+
+    resultado = AdaptadorMercadona(
+        cliente, [rota, LECHE_MERCADONA], almacen="svq1", fecha=HOY, directorio_crudo=tmp_path
+    ).extraer()
+
+    assert [c.sku_externo for c in resultado.capturas] == ["10381"]
+    assert resultado.fallos == [FalloExtraccion("mercadona:1", f"HTTP 404 en {url_rota}")]
+    assert pedidas == [url_rota, URL_API_LECHE]
+    crudo = tmp_path / "2026-11-20" / "mercadona" / "10381.json"
+    assert crudo.read_text(encoding="utf-8") == JSON_LECHE_MERCADONA
+
+
+@pytest.mark.parametrize("sku", ["", "10381/../otra", "abc", "10381?wh=mad1"])
+def test_mercadona_no_pide_ids_no_numericos(sku):
+    cliente, pedidas = cliente_falso({})
+    referencia = Referencia(producto="leche-semidesnatada", sku_externo=sku)
+
+    resultado = AdaptadorMercadona(cliente, [referencia], fecha=HOY).extraer()
+
+    assert pedidas == []
+    assert resultado.estado == "error"
+    assert "Id de Mercadona no válido" in resultado.fallos[0].motivo
+
+
+@pytest.mark.parametrize("almacen", ["", "SVQ1", "svq", "svq1&x=1"])
+def test_mercadona_rechaza_almacenes_no_validos(almacen):
+    with pytest.raises(ValueError, match="almacén"):
+        AdaptadorMercadona(ClienteHttp(), [], almacen=almacen)

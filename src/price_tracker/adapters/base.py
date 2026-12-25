@@ -9,8 +9,11 @@ la ejecución termina como "parcial". Un producto que no se puede leer un día n
 impedir guardar el resto.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
 from typing import Protocol
 
 from price_tracker.models import CapturaPrecio, EstadoEjecucion
@@ -81,3 +84,22 @@ def resumen_fallos(fallos: Sequence[FalloExtraccion]) -> str | None:
     if not fallos:
         return None
     return "\n".join(f"{fallo.origen}: {fallo.motivo}" for fallo in fallos)
+
+
+def guardar_crudo(
+    directorio: Path | None, fecha: date, fuente: str, sku: str, contenido: str, extension: str
+) -> Path | None:
+    """Guarda la respuesta original en `<directorio>/<AAAA-MM-DD>/<fuente>/<sku>.<extension>`.
+
+    Permite volver a parsear un día sin repetir la petición. Si `directorio` es None no
+    guarda nada y devuelve None.
+    """
+    if directorio is None:
+        return None
+    carpeta = directorio / fecha.isoformat() / fuente
+    carpeta.mkdir(parents=True, exist_ok=True)
+    # El SKU viene de la configuración, pero se limpia por si acaso: es un nombre de fichero.
+    nombre = re.sub(r"[^\w-]", "_", sku)
+    ruta = carpeta / f"{nombre}.{extension}"
+    ruta.write_text(contenido, encoding="utf-8")
+    return ruta

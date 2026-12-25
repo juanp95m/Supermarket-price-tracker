@@ -1,0 +1,78 @@
+# Catálogo de productos canónicos y su referencia en cada cadena.
+#
+# Los `slug` y las `unidad` tienen que coincidir con sql/seed.sql (lo comprueba un test).
+#
+# En `tiendas`, cada cadena es una de estas dos cosas:
+#   - {sku: "...", url: "..."}  → se consulta online con su adaptador.
+#       mercadona: `sku` es el id numérico de la API; `url` es opcional (ficha pública).
+#       aldi:      `sku` es el objectID de la ficha; `url` es obligatoria (es lo que se descarga).
+#   - manual                    → el precio se apunta a mano en data/manual/precios.csv.
+#
+# Estado de los ids:
+#   - Mercadona 10381 y Aldi 80500 están comprobados contra una respuesta real (tests/fixtures).
+#   - El resto salen de las URL públicas de las fichas (diciembre de 2026) y se validarán en la
+#     primera ejecución: el adaptador falla con un mensaje claro si el id o la unidad no cuadran.
+
+mercadona:
+  # Parámetro `wh` de la API. Se puede cambiar con MERCADONA_WAREHOUSE en el .env.
+  # svq1 (Sevilla): Málaga (29130) no tiene venta online. Ver el aviso del README.
+  almacen: svq1
+
+productos:
+  - slug: queso-cottage
+    nombre: Queso cottage
+    unidad: kg
+    tiendas:
+      mercadona:
+        sku: "60963"
+        url: https://tienda.mercadona.es/product/60963/queso-fresco-cottage-semidesnatado-vaca-hacendado-tarrina
+      aldi: manual   # Milsani cottage: sin ficha con objectID localizada todavía
+      lidl: manual
+
+  - slug: copos-avena
+    nombre: Copos de avena
+    unidad: kg
+    tiendas:
+      mercadona:
+        # Ojo: el título de la ficha dice "sin gluten"; confirmar que es la avena básica.
+        sku: "86368"
+        url: https://tienda.mercadona.es/product/86368/copos-avena-hacendado-paquete
+      aldi:
+        sku: "273600"
+        url: https://www.aldi.es/producto/copos-de-avena-integral-273600.html
+      lidl: manual
+
+  - slug: leche-semidesnatada
+    nombre: Leche semidesnatada
+    unidad: l
+    tiendas:
+      mercadona:
+        sku: "10381"
+        url: https://tienda.mercadona.es/product/10381/leche-semidesnatada-hacendado-pack-6
+      aldi:
+        sku: "80500"
+        url: https://www.aldi.es/producto/leche-semidesnatada-80500.html
+      lidl: manual
+
+  - slug: pechuga-pollo
+    nombre: Pechuga de pollo
+    unidad: kg
+    tiendas:
+      mercadona:
+        # Bandeja de peso variable: si la API la da como venta al peso, el adaptador lo avisa.
+        sku: "3400"
+        url: https://tienda.mercadona.es/product/3400/filetes-pechuga-pollo-corte-fino-minimo-10-filetes-bandeja
+      aldi:
+        sku: "954900"
+        url: https://www.aldi.es/producto/pechuga-de-pollo-corte-fino-954900.html
+      lidl: manual
+
+  - slug: huevos
+    nombre: Huevos
+    unidad: ud
+    tiendas:
+      mercadona:
+        sku: "31504"
+        url: https://tienda.mercadona.es/product/31504/huevos-grandes-l-paquete
+      aldi: manual   # sin ficha online localizada
+      lidl: manual
