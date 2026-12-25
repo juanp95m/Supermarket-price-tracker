@@ -128,6 +128,48 @@ también se pueden lanzar a mano con `sqlite3`:
 | `cesta_por_cadena.sql` | Coste de la cesta (1 kg / 1 l de cada producto y una docena de huevos). Indica cuántos productos tiene cada cadena y da un total solo con los productos comunes, que es el comparable. |
 | `evolucion_precios.sql` | Variación desde la primera captura y respecto a la anterior (con `LAG`), y cambios de envase (reduflación). |
 
+## Ejemplo de salida
+
+Salida real de `price-tracker report --consulta mas-barato --consulta cesta`, con los precios
+capturados el **2026-12-25**: Mercadona por su API, Aldi por su web y Lidl, más la pechuga de
+Aldi, apuntados a mano en `data/manual/precios.csv`.
+
+```text
+Cadena más barata por producto
+==============================
+producto             unidad  cadenas  mas barato  eur unidad min  mas caro   eur unidad max  ahorro eur unidad  ahorro pct
+-------------------  ------  -------  ----------  --------------  ---------  --------------  -----------------  ----------
+Copos de avena       kg            3  Lidl                 1,450  Mercadona           4,000              2,550     +63,8 %
+Huevos               ud            2  Lidl                 0,198  Mercadona           0,254              0,056     +22,0 %
+Leche semidesnatada  l             3  Aldi                 0,830  Lidl                1,090              0,260     +23,9 %
+Pechuga de pollo     kg            3  Lidl                 6,090  Mercadona           8,200              2,110     +25,7 %
+Queso cottage        kg            2  Lidl                 6,250  Mercadona           6,750              0,500      +7,4 %
+
+
+Cesta básica por cadena
+=======================
+supermercado  productos  total eur  productos comunes  total comun eur  faltan
+------------  ---------  ---------  -----------------  ---------------  ---------------------
+Lidl          5/5            17,26                  3             8,63
+Aldi          3/5             8,79                  3             8,79  Huevos, Queso cottage
+Mercadona     5/5            22,83                  3            13,03
+```
+
+Cómo leerla:
+
+- **La cesta solo es comparable en `total comun eur`**: de Aldi faltan los huevos y el queso
+  cottage (no están en su web ni se apuntaron a mano), así que su total (3/5 productos) no se
+  puede comparar con el de las otras. Con los 3
+  productos que tienen todas, Lidl es la más barata (8,63 €) y Mercadona la más cara (13,03 €).
+- **La avena de Mercadona es sin gluten**: es la única avena en copos de su marca blanca
+  (Hacendado), y eso explica buena parte del 63,8 % de diferencia.
+- Es un solo día de datos: la consulta `evolucion` empezará a mostrar subidas y bajadas
+  conforme se acumulen ejecuciones.
+
+`data/prices.db` no se versiona (está en `.gitignore`), pero `data/manual/precios.csv` sí: con
+`price-tracker run --fuentes manual` se reconstruyen los precios apuntados a mano. El resto de
+consultas (`ultimos`, `evolucion`) están en [`sql/queries/`](sql/queries/).
+
 ## Decisiones de diseño
 
 - **Precios en enteros** para evitar errores de redondeo de coma flotante: el precio del envase
