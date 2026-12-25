@@ -3,8 +3,8 @@
 > Histórico y comparación de precios **por kilo, litro o unidad** de productos básicos en
 > **Mercadona**, **Lidl** y **Aldi** (España), con Python y SQLite.
 
-> 🚧 **Estado:** en construcción. Ya están hechos el análisis de fuentes y la estructura del repositorio.
-> Faltan el esquema SQL, los adaptadores y el análisis.
+> ✅ **Estado:** MVP funcional: captura diaria (Mercadona por API, Aldi por HTML, Lidl y el resto
+> por CSV manual), histórico en SQLite e informes comparativos en la terminal.
 
 ## ¿Qué hace?
 
@@ -112,7 +112,21 @@ producto) y los avisos, y lo deja registrado en la tabla `ejecuciones`. Un produ
 no impide guardar los demás, y repetirlo el mismo día no duplica filas. Devuelve 0 si la
 ejecución acaba `ok` o `parcial`, y 1 si acaba en `error`.
 
-*(Pendiente: el comando `report` con las consultas de análisis.)*
+```bash
+price-tracker report                                # todas las comparativas, como tablas
+price-tracker report --consulta cesta               # solo una (ultimos, mas-barato, cesta, evolucion)
+price-tracker report --consulta evolucion --formato csv > evolucion.csv   # para Excel
+```
+
+`report` abre la base de datos en solo lectura y ejecuta las consultas de `sql/queries/`, que
+también se pueden lanzar a mano con `sqlite3`:
+
+| Consulta | Qué responde |
+|---|---|
+| `ultimos_precios.sql` | Último precio de cada referencia, de la más barata a la más cara. |
+| `mas_barato_por_producto.sql` | Qué cadena es más barata en cada producto y cuánto se ahorra frente a la más cara. |
+| `cesta_por_cadena.sql` | Coste de la cesta (1 kg / 1 l de cada producto y una docena de huevos). Indica cuántos productos tiene cada cadena y da un total solo con los productos comunes, que es el comparable. |
+| `evolucion_precios.sql` | Variación desde la primera captura y respecto a la anterior (con `LAG`), y cambios de envase (reduflación). |
 
 ## Decisiones de diseño
 

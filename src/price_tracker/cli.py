@@ -5,9 +5,11 @@ Subcomandos:
 * `init-db`: crea la base de datos con `sql/schema.sql` y `sql/seed.sql` (idempotente).
 * `run`: ejecuta el pipeline (catálogo → adaptadores → normalización → SQLite) y muestra
   un resumen. Con `--fuentes` se puede limitar a algunas fuentes, p. ej. solo el CSV manual.
+* `report`: muestra las consultas de análisis de `sql/queries/` (solo lectura), como tablas
+  o en CSV.
 
-Códigos de salida: 0 si la ejecución termina 'ok' o 'parcial', 1 si termina en 'error' o la
-configuración no es válida.
+Códigos de salida: 0 si todo va bien o la ejecución termina 'parcial'; 1 si la ejecución
+termina en 'error', la configuración no es válida o no hay base de datos para el informe.
 
 Las rutas por defecto salen del `.env` (ver `.env.example`) y son relativas a la carpeta
 desde la que se ejecuta el comando.
@@ -26,6 +28,7 @@ from price_tracker import __version__
 from price_tracker.config import RUTA_POR_DEFECTO, ErrorConfiguracion, cargar_catalogo
 from price_tracker.http import ClienteHttp
 from price_tracker.pipeline import FUENTES, ResumenEjecucion, crear_adaptadores, ejecutar
+from price_tracker.report import NOMBRES, ErrorInforme, generar_informe
 from price_tracker.storage import conectar, inicializar_bd
 
 BD_POR_DEFECTO = "data/prices.db"
@@ -87,6 +90,22 @@ def construir_parser() -> argparse.ArgumentParser:
         default=CRUDO_POR_DEFECTO,
         help="carpeta donde guardar las respuestas originales",
     )
+
+    report = subcomandos.add_parser(
+        "report", parents=[opciones_bd], help="muestra las comparativas de precios guardados"
+    )
+    report.add_argument(
+        "--consulta",
+        action="append",
+        choices=NOMBRES,
+        help="consulta a mostrar (se puede repetir; por defecto, todas)",
+    )
+    report.add_argument(
+        "--formato",
+        choices=("texto", "csv"),
+        default="texto",
+        help="tablas para la terminal o CSV con ';' y coma decimal (por defecto: texto)",
+    )
     return parser
 
 
@@ -144,6 +163,15 @@ def _run(args: argparse.Namespace) -> int:
     return 1 if resumen.estado == "error" else 0
 
 
+def _report(args: argparse.Namespace) -> int:
+    try:
+        generar_informe(_ruta_bd(args.db), sys.stdout, args.consulta, args.formato)
+    except ErrorInforme as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Ejecuta la CLI y devuelve el código de salida."""
     load_dotenv()
@@ -158,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
         return _init_db(args)
     if args.comando == "run":
         return _run(args)
+    if args.comando == "report":
+        return _report(args)
     parser.print_help()
     return 0
 
