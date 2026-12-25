@@ -29,6 +29,7 @@ from price_tracker.adapters.base import (
     FalloExtraccion,
     Referencia,
     ResultadoExtraccion,
+    guardar_crudo,
 )
 from price_tracker.http import ClienteHttp, ErrorHttp
 from price_tracker.models import CapturaPrecio
@@ -178,7 +179,14 @@ class AdaptadorAldi:
             origen = f"aldi:{referencia.sku_externo}"
             try:
                 html = self.cliente.obtener_texto(self._validar_url(referencia))
-                self._guardar_crudo(referencia, html)
+                guardar_crudo(
+                    self.directorio_crudo,
+                    self.fecha,
+                    self.nombre,
+                    referencia.sku_externo,
+                    html,
+                    "html",
+                )
                 resultado.capturas.append(parsear_ficha(html, referencia, self.fecha))
             except (ErrorHttp, ErrorExtraccion) as error:
                 logger.warning("No se pudo extraer %s: %s", origen, error)
@@ -194,12 +202,3 @@ class AdaptadorAldi:
         if partes.scheme != "https" or partes.hostname != DOMINIO:
             raise ErrorExtraccion(f"URL fuera de {DOMINIO}: {referencia.url}")
         return referencia.url
-
-    def _guardar_crudo(self, referencia: Referencia, html: str) -> None:
-        if self.directorio_crudo is None:
-            return
-        carpeta = self.directorio_crudo / self.fecha.isoformat() / self.nombre
-        carpeta.mkdir(parents=True, exist_ok=True)
-        # El SKU viene de la configuración, pero se limpia por si acaso: es un nombre de fichero.
-        nombre = re.sub(r"[^\w-]", "_", referencia.sku_externo)
-        (carpeta / f"{nombre}.html").write_text(html, encoding="utf-8")
