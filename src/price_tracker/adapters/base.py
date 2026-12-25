@@ -18,6 +18,10 @@ from typing import Protocol
 
 from price_tracker.models import CapturaPrecio, EstadoEjecucion
 
+MARCA_FALLO = "es_fallo"
+"""Atributo `extra` de los logs que ya se registran como `FalloExtraccion`. El pipeline lo
+usa para no contarlos otra vez como avisos."""
+
 
 class ErrorExtraccion(Exception):
     """La respuesta de la fuente no tiene la forma esperada (la web ha cambiado, falta el

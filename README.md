@@ -100,11 +100,19 @@ cp .env.example .env
 
 ## Uso
 
-*(Pendiente: los comandos `init-db`, `run` y `report` se irán añadiendo en las próximas fases.)*
-
 ```bash
-price-tracker --help
+price-tracker init-db                    # crea data/prices.db con el esquema y los datos maestros
+price-tracker run                        # captura los precios del día (Mercadona, Aldi y CSV manual)
+price-tracker run --fuentes manual       # solo importa data/manual/precios.csv, sin red
+price-tracker run --fuentes mercadona -v # una sola cadena, mostrando los logs
 ```
+
+`run` termina con un resumen de lo guardado por supermercado, los fallos (producto por
+producto) y los avisos, y lo deja registrado en la tabla `ejecuciones`. Un producto que falla
+no impide guardar los demás, y repetirlo el mismo día no duplica filas. Devuelve 0 si la
+ejecución acaba `ok` o `parcial`, y 1 si acaba en `error`.
+
+*(Pendiente: el comando `report` con las consultas de análisis.)*
 
 ## Decisiones de diseño
 

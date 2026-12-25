@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
 from price_tracker.adapters.base import (
+    MARCA_FALLO,
     ErrorExtraccion,
     FalloExtraccion,
     Referencia,
@@ -189,7 +190,9 @@ class AdaptadorAldi:
                 )
                 resultado.capturas.append(parsear_ficha(html, referencia, self.fecha))
             except (ErrorHttp, ErrorExtraccion) as error:
-                logger.warning("No se pudo extraer %s: %s", origen, error)
+                logger.warning(
+                    "No se pudo extraer %s: %s", origen, error, extra={MARCA_FALLO: True}
+                )
                 resultado.fallos.append(FalloExtraccion(origen, str(error)))
         return resultado
 

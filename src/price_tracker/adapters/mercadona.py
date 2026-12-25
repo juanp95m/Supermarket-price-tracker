@@ -25,6 +25,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from price_tracker.adapters.base import (
+    MARCA_FALLO,
     ErrorExtraccion,
     FalloExtraccion,
     Referencia,
@@ -240,6 +241,8 @@ class AdaptadorMercadona:
                 )
                 resultado.capturas.append(parsear_producto(texto, referencia, self.fecha))
             except (ErrorHttp, ErrorExtraccion) as error:
-                logger.warning("No se pudo extraer %s: %s", origen, error)
+                logger.warning(
+                    "No se pudo extraer %s: %s", origen, error, extra={MARCA_FALLO: True}
+                )
                 resultado.fallos.append(FalloExtraccion(origen, str(error)))
         return resultado
